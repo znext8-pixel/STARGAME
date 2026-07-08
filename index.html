@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIND THE STARS🌟 - 1 Minute Melody Challenge</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e2f;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: #ff79c6;
+        }
+
+        p {
+            color: #a4a6cf;
+            margin-bottom: 20px;
+            text-align: center;
+            max-width: 400px;
+            line-height: 1.4;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(5, 60px);
+            grid-template-rows: repeat(5, 60px);
+            gap: 8px;
+            background: #282a36;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+        }
+
+        .cell {
+            background: #44475a;
+            border-radius: 5px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            user-select: none;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .cell:hover {
+            background: #6272a4;
+            transform: scale(1.05);
+        }
+
+        .cell.correct {
+            background: #50fa7b;
+            color: #282a36;
+            cursor: default;
+        }
+
+        #status {
+            margin-top: 20px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            height: 45px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        button {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #ff79c6;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #ff92df;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>FIND THE STARS 🌟</h1>
+    <p>Find the exactly <strong>15 hidden stars (🌟)</strong> to win. <br>
+    <span style="color: #ff5555;">WARNING! Do not click a wrong square</span></p>
+
+    <div id="grid"></div>
+    <div id="status"></div>
+    <button onclick="startGame(false, true)">Reset game</button>
+
+    <script>
+        const GRID_SIZE = 5;
+        const NUM_CORRECT = 15; 
+        let grid = [];
+        let gameOver = false;
+        let foundCorrect = 0;
+
+        // Create an audio element pointing to an open-source music track
+        const bgMusic = new Audio("burnout.mp3");
+        let songTimeout;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playWrongAnswerSong() {
+            // Stop any current playback and restart
+            bgMusic.pause();
+            bgMusic.currentTime = 0; 
+            
+            // Play the track
+            bgMusic.play().catch(e => console.log("Audio play blocked until user clicks board"));
+
+            // Force the song to stop after exactly 60 seconds (1 minute)
+            clearTimeout(songTimeout);
+            songTimeout = setTimeout(() => {
+                bgMusic.pause();
+            }, 60000); 
+        }
+
+        function playVictoryChime() {
+            const chimeNotes = [523.25, 659.25, 783.99, 1046.50];
+            chimeNotes.forEach((freq, index) => {
+                setTimeout(() => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.4);
+                }, index * 80);
+            });
+        }
+
+        function startGame(isAutoReset = false, stopMusic = false) {
+            if (stopMusic) {
+                bgMusic.pause();
+                bgMusic.currentTime = 0;
+                clearTimeout(songTimeout);
+            }
+
+            const gridElement = document.getElementById('grid');
+            gridElement.innerHTML = '';
+            
+            const statusDiv = document.getElementById('status');
+            if (isAutoReset) {
+                statusDiv.innerHTML = '<span style="color: #ff5555;">❌ Wrong answer! Game restarted.</span><br><span style="font-size:0.9rem; color:#a4a6cf;">🎵 Listening to a 1-minute track...</span>';
+            } else {
+                statusDiv.innerText = 'Find the ' + NUM_CORRECT + ' hidden stars!';
+                statusDiv.style.color = '#fff';
+            }
+
+            gameOver = false;
+            foundCorrect = 0;
+            grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill('W'));
+
+            let correctPlaced = 0;
+            while (correctPlaced < NUM_CORRECT) {
+                let r = Math.floor(Math.random() * GRID_SIZE);
+                let c = Math.floor(Math.random() * GRID_SIZE);
+                if (grid[r][c] !== 'C') {
+                    grid[r][c] = 'C';
+                    correctPlaced++;
+                }
+            }
+
+            for (let r = 0; r < GRID_SIZE; r++) {
+                for (let c = 0; c < GRID_SIZE; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleCellClick(cell, r, c));
+                    gridElement.appendChild(cell);
+                }
+            }
+        }
+
+        function handleCellClick(cell, r, c) {
+            if (gameOver || cell.classList.contains('correct')) return;
+
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            if (grid[r][c] === 'C') {
+                cell.classList.add('correct');
+                cell.innerText = '🌟';
+                foundCorrect++;
+                playVictoryChime();
+                
+                if (foundCorrect === NUM_CORRECT) {
+                    document.getElementById('status').innerText = '🎉 Flawless! You found all 15 stars! 🎉';
+                    document.getElementById('status').style.color = '#50fa7b';
+                    gameOver = true;
+                } else {
+                    document.getElementById('status').innerText = `Nice! Found ${foundCorrect}/${NUM_CORRECT} stars.`;
+                    document.getElementById('status').style.color = '#fff';
+                }
+            } else {
+                // Trigger the 1-minute track
+                playWrongAnswerSong();
+                
+                cell.style.background = '#ff5555';
+                cell.innerText = '🎵';
+                gameOver = true;
+                
+                setTimeout(() => {
+                    startGame(true, false); // Restarts the layout immediately, but lets the song keep playing
+                }, 400);
+            }
+        }
+
+        startGame();
+    </script>
+</body>
+</html>
